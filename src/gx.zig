@@ -11,11 +11,8 @@ const std = @import("std");
 // #define GX_ENABLE     1
 
 // /*! \addtogroup clipmode Clipping mode
-//  * @{
-//  */
 // #define GX_CLIP_DISABLE    1
 // #define GX_CLIP_ENABLE    0
-// /*! @} */
 
 // #define GX_FIFO_MINSIZE    (64*1024)     /*!< Smallest usable graphics FIFO size. */
 // #define GX_FIFO_HIWATERMARK  (16*1024)     /*!< Default hi watermark for FIFO buffer control. */
@@ -1172,9 +1169,7 @@ pub const TextureObject = extern struct {
 /// This structure contains precompiled register state setting commands and data.
 /// The application must use the `GX_InitTlutObj()` function to initialize or change this object.
 /// The internal data representation is not visible to the application.
-pub const TexturelookUpTableObject = extern struct {
-    val: [3]u32,
-};
+pub const TexturelookUpTableObject = extern struct { val: [3]u32 };
 
 //  * \brief Object containing information on a texture cache region.
 //  *
@@ -1207,9 +1202,7 @@ pub const TexturelookUpTableObject = extern struct {
 // This structure contains precompiled register state setting commands and data. The application must use the
 // GX_InitLight*() functions to initialize or change this object. The proper size of the object is returned by
 // `sizeof(GXLightObj)` but the internal data representation is not visible to the application.
-pub const LightObject = extern struct {
-    val: [16]u32,
-};
+pub const LightObject = extern struct { val: [16]u32 };
 
 // typedef struct _vtx {
 //   f32 x,y,z;
@@ -1324,6 +1317,7 @@ pub inline fn init(fifo_buffer: []align(32) u8) *FifoObj {
 //  * \param[in] base ptr to the base of allocation; must be 32-byte aligned
 //  * \param[in] size size of the FIFO in bytes; must be multiple of 32; size must be <tt>GX_FIFO_MINSIZE</tt> or larger
 // void GX_InitFifoBase(GXFifoObj *fifo,void *base,u32 size);
+//pub inline fn initFifoBase(...) void {}
 
 //  * \brief Sets the high and low water mark for the \a fifo.
 //  *
@@ -1455,42 +1449,46 @@ pub inline fn init(fifo_buffer: []align(32) u8) *FifoObj {
 //  * \return pointer to the previous callback function
 // GXBreakPtCallback GX_SetBreakPtCallback(GXBreakPtCallback cb);
 
-//  * \brief Aborts the current frame.
-//  *
-//  * \details This command will reset the entire graphics pipeline, including any commands in the graphics FIFO.
-//  *
-//  * \note Texture memory will not be reset, so currently loaded textures will still be valid; however, when loading texture using
-//  * GX_PreloadEntireTexture() or TLUTs using GX_LoadTlut(), you must make sure the command completed. You can use the draw sync mechanism to
-//  * do this; see GX_SetDrawSync() and GX_GetDrawSync().
 // void GX_AbortFrame(void);
+/// Aborts the current frame.
+///
+/// This command will reset the entire graphics pipeline, including any commands in the graphics FIFO.
+///
+/// Note: Texture memory will not be reset, so currently loaded textures will still be valid; however, when loading
+/// texture using `GX_PreloadEntireTexture()` or TLUTs using `GX_LoadTlut()`, you must make sure the command completed.
+/// You can use the draw sync mechanism to do this; see `GX_SetDrawSync()` and `GX_GetDrawSync()`.
+pub const abortFrame = @extern(*const fn () callconv(.c) void, .{ .name = "GX_AbortFrame" });
 
-//  * \brief Flushes all commands to the GP.
-//  *
-//  * \details Specifically, it flushes the write-gather FIFO in the CPU to make sure that all commands are sent to the GP.
 // void GX_Flush(void);
+/// Flushes all commands to the GP.
+///
+/// Specifically, it flushes the write-gather FIFO in the CPU to make sure that all commands are sent to the GP.
+pub const flush = @extern(*const fn () callconv(.c) void, .{ .name = "GX_Flush" });
 
+// TODO: insert original type
 //  * \brief Sets miscellanous settings in the GP.
 //  *
 //  * \param[in] token setting to change
 //  * \param[in] value value to change the setting to
-// void GX_SetMisc(u32 token,u32 value);
+// void GX_SetMisc(u32 token, u32 value);
 
+// TODO: insert original type
 /// Sends a DrawDone command to the GP.
 ///
 /// When all previous commands have been processed and the pipeline is empty, a <i>DrawDone</i> status bit will be set,
-/// and an interrupt will occur. You can receive notification of this event by installing a callback on the interrupt with
-/// GX_SetDrawDoneCallback(), or you can poll the status bit with GX_WaitDrawDone(). This function also flushes the write-gather
-/// FIFO in the CPU to make sure that all commands are sent to the graphics processor.
+/// and an interrupt will occur. You can receive notification of this event by installing a callback on the interrupt
+/// with `GX_SetDrawDoneCallback()`, or you can poll the status bit with `GX_WaitDrawDone()`. This function also flushes
+/// the write-gather FIFO in the CPU to make sure that all commands are sent to the graphics processor.
 ///
-/// This function is normally used in multibuffer mode (see GX_SetCPUFifo()). In immediate mode, the GX_DrawDone() command
-/// can be used, which both sends the command and stalls until the DrawDone status is true.
+/// This function is normally used in multibuffer mode (see `GX_SetCPUFifo()`). In immediate mode, the `GX_DrawDone()`
+/// command can be used, which both sends the command and stalls until the DrawDone status is true.
 pub const setDrawDone = @extern(*const fn () callconv(.c) void, .{ .name = "GX_SetDrawDone" });
 
 /// Stalls until <i>DrawDone</i> is encountered by the GP.
 ///
-/// It means all graphics commands sent before this DrawDone command have executed and the last pixel has been written to
-/// the frame buffer. You may want to execute some non-graphics operations between executing GX_SetDrawDone() and this function, but
-/// if you simply want to wait and have nothing to execute, you can use GX_DrawDone().
+/// It means all graphics commands sent before this DrawDone command have executed and the last pixel has been written
+/// to the frame buffer. You may want to execute some non-graphics operations between executing `GX_SetDrawDone()` and
+/// this function, but if you simply want to wait and have nothing to execute, you can use `GX_DrawDone()`.
 ///
 /// This function is normally used in immediate mode (see GX_SetCPUFifo()). In multibuffer mode, sending the '<i>done</i>' command is
 /// separated from polling the '<i>done</i>' status (see GX_SetDrawDone() and GX_WaitDrawDone()).
@@ -1548,10 +1546,12 @@ pub const waitDrawDone = @extern(*const fn () callconv(.c) void, .{ .name = "GX_
 //  * \param[in] break_pt address for GP to break on when read.
 // void GX_EnableBreakPt(void *break_pt);
 
+// TODO: original type
 /// Sends a DrawDone command to the GP and stalls until its subsequent execution.
 /// This function is equivalent to calling `GX_SetDrawDone()` then `GX_WaitDrawDone()`.
 pub const drawDone = @extern(*const fn () callconv(.c) void, .{ .name = "GX_DrawDone" });
 
+// void GX_TexModeSync(void);
 //  * \brief Inserts a synchronization command into the graphics FIFO. When the Graphics Processor sees this command, it will
 //  * allow the texture pipeline to flush before continuing.
 //  *
@@ -1560,7 +1560,7 @@ pub const drawDone = @extern(*const fn () callconv(.c) void, .{ .name = "GX_Draw
 //  * This function should be called prior to drawing any primitives that uses the texture memory region in its new mode. It is not
 //  * necessary to call this command when changing texture memory regions from cached to preloaded (or TLUT), since the commands to
 //  * load the regions with data will cause the necessary synchronization to happen automatically.
-// void GX_TexModeSync(void);
+pub const texModeSync = @extern(*const fn () callconv(.c) void, .{ .name = "GX_TexModeSync" });
 
 // void GX_InvVtxCache(void);
 //  * \brief Invalidates the vertex cache.
@@ -1581,13 +1581,13 @@ pub const invalidateVertexCache = @extern(*const fn () callconv(.c) void, .{ .na
 pub const clearVertexDescriptor = @extern(*const fn () callconv(.c) void, .{ .name = "GX_ClearVtxDesc" });
 
 // void GX_LoadProjectionMtx(Mtx44 mt,u8 type);
-//  * \brief Sets the projection matrix.
-//  *
+/// Sets the projection matrix.
+//
 //  * \note Only two types of projection matrices are supported: <tt>GX_PERSPECTIVE</tt> or <tt>GX_ORTHOGRAPHIC</tt>.
-//  *
-//  * \param[in] mt matrix to use for the perspective
-//  * \param[in] type which perspective type to use
-pub const loadProjectionMtx = @extern(*const fn (mt: *const gu.Matrix4x4, type: ProjectionMatrixType) callconv(.c) void, .{ .name = "GX_LoadProjectionMtx" });
+//
+// `mt`: Matrix to use for the perspective
+// `type`: Which perspective type to use
+pub const loadProjectionMatrix = @extern(*const fn (mt: *const gu.Matrix4x4, type: ProjectionMatrixType) callconv(.c) void, .{ .name = "GX_LoadProjectionMtx" });
 
 // void GX_SetViewport(f32 xOrig,f32 yOrig,f32 wd,f32 ht,f32 nearZ,f32 farZ);
 //  * \brief Sets the viewport rectangle in screen coordinates.
@@ -1654,11 +1654,24 @@ pub const setViewport = @extern(*const fn (xOrig: f32, yOrig: f32, wd: f32, ht: 
 //  * \param[in] diff_fn \ref difffn to use
 //  * \param[in] attn_fn \ref attenfunc to use
 // pub const setChanCtrl = @extern(*const fn (channel: ColorChannelId, enable: u8, ambsrc: u8, matsrc: u8, litmask: u8, diff_fn: u8, attn_fn: u8) callconv(.c) void, .{ .name = "GX_SetChanCtrl" });
-pub fn setChanCtrl(channel: ColorChannelId, enable: bool, ambsrc: LightColorSource, matsrc: LightColorSource, litmask: LightMask, diff_fn: DiffuseFunction, attn_fn: AttenuationFunction) void {
-    const GX_SetChanCtrl = @extern(
-        *const fn (channel: i32, enable: bool, ambsrc: LightColorSource, matsrc: LightColorSource, litmask: LightMask, diff_fn: DiffuseFunction, attn_fn: AttenuationFunction) callconv(.c) void,
-        .{ .name = "GX_SetChanCtrl" },
-    );
+pub fn setChanCtrl(
+    channel: ColorChannelId,
+    enable: bool,
+    ambsrc: LightColorSource,
+    matsrc: LightColorSource,
+    litmask: LightMask,
+    diff_fn: DiffuseFunction,
+    attn_fn: AttenuationFunction,
+) void {
+    const GX_SetChanCtrl = @extern(*const fn (
+        channel: i32,
+        enable: bool,
+        ambsrc: LightColorSource,
+        matsrc: LightColorSource,
+        litmask: LightMask,
+        diff_fn: DiffuseFunction,
+        attn_fn: AttenuationFunction,
+    ) callconv(.c) void, .{ .name = "GX_SetChanCtrl" });
     GX_SetChanCtrl(@intFromEnum(channel), enable, ambsrc, matsrc, litmask, diff_fn, attn_fn);
 }
 
@@ -1725,10 +1738,13 @@ pub const setChannelMaterialColor = @extern(*const fn (channel: ColorChannelId, 
 //  * \param[in] comptype \ref comptype
 //  * \param[in] compsize \ref compsize
 //  * \param[in] frac number of fractional bits in a fixed-point number
-pub const setVertexAttributeFormat = @extern(
-    *const fn (vtxfmt: VertexFormat, vtxattr: VertexAttribute, comptype: AttributeComponent, compsize: ComponentSize, frac: u32) callconv(.c) void,
-    .{ .name = "GX_SetVtxAttrFmt" },
-);
+pub const setVertexAttributeFormat = @extern(*const fn (
+    vtxfmt: VertexFormat,
+    vtxattr: VertexAttribute,
+    comptype: AttributeComponent,
+    compsize: ComponentSize,
+    frac: u32,
+) callconv(.c) void, .{ .name = "GX_SetVtxAttrFmt" });
 // ptn_matrix_index = 0,
 // texture0-7_matrix_index = 1-8,
 // position = 9,
@@ -1740,6 +1756,7 @@ pub const setVertexAttributeFormat = @extern(
 // texture_matrix_array = 23,
 // light_array = 24,
 // nbt = 25,
+// TODO: ^ Whats that? ^
 
 //  * \brief Sets multiple attribute formats within a single vertex format.
 //  *
@@ -1802,21 +1819,21 @@ pub const setVertexDescriptor = @extern(*const fn (attr: VertexAttribute, type: 
 pub const endDispList = @extern(*const fn () callconv(.c) u32, .{ .name = "GX_EndDispList" });
 
 // void GX_Begin(u8 primitve, u8 vtxfmt, u16 vtxcnt);
-//  * Begins drawing of a graphics primitive.
-//  *
-//  * To draw a graphics primitive, a stream of vertex data matching the description of both GX_SetVtxDesc() and GX_SetVtxAttrFmt() is
-//  * enclosed between GX_Begin()/GX_End() pairs. The number of vertices between GX_Begin() and GX_End() must match that specified by the \a vtxcnt
-//  * parameter. The type of the primitive will determine the minimum number of vertices required. For example, a <tt>GX_TRIANGLES</tt> primitive must
-//  * have at least 3 vertices.
-//  *
-//  * Note: primitives in which the vertex order is clockwise to the viewer are considered front-facing (for culling purposes).
-//  *
-//  * `primitve`: `PrimitiveType` to draw
-//  * `vtxfmt`: `VertexFormat` to use
-//  * `vtxcnt`: number of vertices being drawn; maximum is 65536
-pub const begin = @extern(*const fn (primitive: PrimitiveType, vtxfmt: VertexFormat, vtxcnt: u16) callconv(.c) void, .{ .name = "GX_Begin" });
+/// Begins drawing of a graphics primitive.
+///
+/// To draw a graphics primitive, a stream of vertex data matching the description of both `GX_SetVtxDesc()` and
+/// `GX_SetVtxAttrFmt()` is enclosed between `GX_Begin()`/`GX_End()` pairs. The number of vertices between `GX_Begin()`
+/// and `GX_End()` must match that specified by the `vtxcnt` parameter. The type of the primitive will determine the
+/// minimum number of vertices required. For example, a `.triangles` primitive must have at least 3 vertices.
+///
+/// Note: primitives in which the vertex order is clockwise to the viewer are considered front-facing (for culling purposes).
+///
+/// `primitve`: `PrimitiveType` to draw
+/// `format`: `VertexFormat` to use
+/// `count`: number of vertices being drawn; maximum is 65536
+pub const begin = @extern(*const fn (primitive: PrimitiveType, format: VertexFormat, count: u16) callconv(.c) void, .{ .name = "GX_Begin" });
 
-// void GX_BeginDispList(void *list,u32 size);
+// void GX_BeginDispList(void *list, u32 size);
 //  * \brief Begins a display list and disables writes to the FIFO currently attached to the CPU.
 //  *
 //  * \details After this function is called, GX API functions that normally send command or data into the CPU FIFO will send them to the
@@ -1867,12 +1884,7 @@ pub const callDispList = @extern(*const fn (list: [*]align(32) void, nbytes: u32
 /// Used to end the drawing of a graphics primitive. This does nothing in libogc.
 pub inline fn end() void {}
 
-// static inline void GX_Position3f32(f32 x,f32 y,f32 z) {
-//   wgPipe->F32 = x;
-//   wgPipe->F32 = y;
-//   wgPipe->F32 = z;
-// }
-pub fn position3f32(x: f32, y: f32, z: f32) void {
+pub inline fn position3f32(x: f32, y: f32, z: f32) void {
     wgPipe.*.f32 = x;
     wgPipe.*.f32 = y;
     wgPipe.*.f32 = z;
@@ -1884,15 +1896,10 @@ pub fn position3f32(x: f32, y: f32, z: f32) void {
 //   wgPipe->U16 = z;
 // }
 
-// static inline void GX_Position3s16(s16 x,s16 y,s16 z) {
-//   wgPipe->S16 = x;
-//   wgPipe->S16 = y;
-//   wgPipe->S16 = z;
-// }
-// pub fn position3i16(x: i16, y: i16, z: i16) void {
-//     wgPipe.i16 = x;
-//     wgPipe.i16 = y;
-//     wgPipe.i16 = z;
+// pub inline fn position3i16(x: i16, y: i16, z: i16) void {
+//     wgPipe.*.i16 = x;
+//     wgPipe.*.i16 = y;
+//     wgPipe.*.i16 = z;
 // }
 
 // static inline void GX_Position3u8(u8 x,u8 y,u8 z)
@@ -1902,7 +1909,7 @@ pub fn position3f32(x: f32, y: f32, z: f32) void {
 //   wgPipe->U8 = z;
 // }
 
-pub fn position3i8(x: i8, y: i8, z: i8) void {
+pub inline fn position3i8(x: i8, y: i8, z: i8) void {
     wgPipe.*.i8 = x;
     wgPipe.*.i8 = y;
     wgPipe.*.i8 = z;
@@ -1941,15 +1948,10 @@ pub fn position3i8(x: i8, y: i8, z: i8) void {
 //   wgPipe->U16 = index;
 // }
 
-// static inline void GX_Normal3f32(f32 nx,f32 ny,f32 nz) {
-//   wgPipe->F32 = nx;
-//   wgPipe->F32 = ny;
-//   wgPipe->F32 = nz;
-// }
-// pub fn normal3f32(nx: f32, ny: f32, nz: f32) void {
-//     wgPipe.f32 = nx;
-//     wgPipe.f32 = ny;
-//     wgPipe.f32 = nz;
+// pub inline fn normal3f32(nx: f32, ny: f32, nz: f32) void {
+//     wgPipe.*.f32 = nx;
+//     wgPipe.*.f32 = ny;
+//     wgPipe.*.f32 = nz;
 // }
 
 // static inline void GX_Normal3s16(s16 nx,s16 ny,s16 nz) {
@@ -1979,23 +1981,13 @@ pub fn position3i8(x: i8, y: i8, z: i8) void {
 //   wgPipe->U8 = a;
 // }
 
-// static inline void GX_Color3u8(u8 r,u8 g,u8 b) {
-//   wgPipe->U8 = r;
-//   wgPipe->U8 = g;
-//   wgPipe->U8 = b;
-// }
-pub fn color3u8(r: u8, g: u8, b: u8) void {
+pub inline fn color3u8(r: u8, g: u8, b: u8) void {
     wgPipe.*.u8 = r;
     wgPipe.*.u8 = g;
     wgPipe.*.u8 = b;
 }
 
-// static inline void GX_Color3f32(f32 r, f32 g, f32 b) {
-//   wgPipe->U8 = (u8)(r * 255.0);
-//   wgPipe->U8 = (u8)(g * 255.0);
-//   wgPipe->U8 = (u8)(b * 255.0);
-// }
-pub fn color3f32(r: f32, g: f32, b: f32) void {
+pub inline fn color3f32(r: f32, g: f32, b: f32) void {
     wgPipe.*.u8 = @intFromFloat(r * 255);
     wgPipe.*.u8 = @intFromFloat(g * 255);
     wgPipe.*.u8 = @intFromFloat(b * 255);
@@ -2017,13 +2009,9 @@ pub fn color3f32(r: f32, g: f32, b: f32) void {
 //   wgPipe->U16 = index;
 // }
 
-// static inline void GX_TexCoord2f32(f32 s,f32 t) {
-//   wgPipe->F32 = s;
-//   wgPipe->F32 = t;
-// }
-pub fn texCoord2f32(s: f32, t: f32) void {
-    wgPipe.f32 = s;
-    wgPipe.f32 = t;
+pub inline fn texCoord2f32(s: f32, t: f32) void {
+    wgPipe.*.f32 = s;
+    wgPipe.*.f32 = t;
 }
 
 // static inline void GX_TexCoord2u16(u16 s,u16 t) {
@@ -2111,7 +2099,7 @@ pub fn texCoord2f32(s: f32, t: f32) void {
 //  *
 //  * \param[in] mt the matrix to load
 //  * \param[in] pnidx \ref pnmtx to load into
-pub const loadPosMtxImm = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionNormalMatrix) callconv(.c) void, .{ .name = "GX_LoadPosMtxImm" });
+pub const loadPositionMatrixImmediate = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionNormalMatrix) callconv(.c) void, .{ .name = "GX_LoadPosMtxImm" });
 
 //  * \brief Loads a 3x4 modelview matrix at index \a mtxidx from the array in main memory.
 //  *
@@ -2129,9 +2117,9 @@ pub const loadPosMtxImm = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionN
 //  *
 //  * \param[in] mtxidx index to the matrix array to load
 //  * \param[in] pnidx \ref pnmtx to load into
-// void GX_LoadPosMtxIdx(u16 mtxidx,u32 pnidx);
+// void GX_LoadPosMtxIdx(u16 mtxidx, u32 pnidx);
 
-// void GX_LoadNrmMtxImm(Mtx mt,u32 pnidx);
+// void GX_LoadNrmMtxImm(Mtx mt, u32 pnidx);
 //  * \brief Used to load a normal transform matrix into matrix memory at location \a pnidx from the 4x3 matrix \a mt.
 //  *
 //  * \details This matrix is used to transform normals in model space to view space, either by making it the current matrix (see GX_SetCurrentMtx()),
@@ -2150,7 +2138,7 @@ pub const loadPosMtxImm = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionN
 //  *
 //  * \param[in] mt the matrix to load
 //  * \param[in] pnidx \ref pnmtx to load into
-pub const loadNrmMtxImm = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionNormalMatrix) callconv(.c) void, .{ .name = "GX_LoadNrmMtxImm" });
+pub const loadNormalMatrixImmediate = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionNormalMatrix) callconv(.c) void, .{ .name = "GX_LoadNrmMtxImm" });
 
 //  * \brief Used to load a normal transform matrix into matrix memory at location \a pnidx from the 3x3 matrix \a mt.
 //  *
@@ -2209,7 +2197,7 @@ pub const loadNrmMtxImm = @extern(*const fn (mt: *gu.Matrix3x4, pnidx: PositionN
 //  * \param[in] mt the matrix to load
 //  * \param[in] texidx \ref texmtx
 //  * \param[in] type \ref mtxtype
-pub const loadTexMtxImm = @extern(*const fn (mt: *const gu.Matrix3x4, texidx: TextureMatrix, type: MatrixType) callconv(.c) void, .{ .name = "GX_LoadTexMtxImm" });
+pub const loadTextureMatrixImmediate = @extern(*const fn (mt: *const gu.Matrix3x4, texidx: TextureMatrix, type: MatrixType) callconv(.c) void, .{ .name = "GX_LoadTexMtxImm" });
 
 //  * \brief Loads a texture matrix at index \a mtxidx from the array in main memory
 //  *
@@ -2259,7 +2247,7 @@ pub const setTevOp = @extern(*const fn (tevstage: TevStage, mode: TevMode) callc
 //  * \details These registers are available to all TEV stages. At least one of these registers is used to pass the output of one TEV stage to
 //  * the next in a multi-texture configuration. The application is responsible for allocating these registers so that no collisions in usage occur.
 //  *
-//  * \note This function can only set unsigned 8-bit colors. To set signed, 10-bit colors use GX_SetTevColorS10().
+//  * \note This function can only set unsigned 8-bit colors. To set signed, 10-bit colors use `GX_SetTevColorS10()`.
 //  *
 //  * \param[in] tev_regid \ref tevcoloutreg. Only GX_TEVREG0, GX_TEVREG1 and GX_TEVREG2 are supported.
 //  * \param[in] color Constant color value.
@@ -2270,9 +2258,9 @@ pub const setTevColor = @extern(*const fn (tev_regid: TevColorOutputRegister, co
 //  * \details These registers are available to all TEV stages. At least one of these registers is used to pass the output of one TEV stage to the
 //  * next in a multi-texture configuration. The application is responsible for allocating these registers so that no collisions in usage occur.
 //  *
-//  * \note This function enables the color components to be signed 10-bit numbers. To set 8-bit unsigned colors (the common case), use GX_SetTevColor().
+//  * \note This function enables the color components to be signed 10-bit numbers. To set 8-bit unsigned colors (the common case), use `GX_SetTevColor()`.
 //  *
-//  * \param[in] tev_regid \ref tevcoloutreg. Only GX_TEVREG0, GX_TEVREG1 and GX_TEVREG2 are supported.
+//  * \param[in] tev_regid \ref tevcoloutreg. Only `GX_TEVREG0`, `GX_TEVREG1` and `GX_TEVREG2` are supported.
 //  * \param[in] color Constant color value in S10 format.
 // void GX_SetTevColorS10(u8 tev_regid, GXColorS10 color);
 

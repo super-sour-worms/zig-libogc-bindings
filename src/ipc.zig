@@ -30,7 +30,7 @@ const IOCtlV = extern struct {
 
 pub const ipcReinitialize = @extern(*const fn () callconv(.c) void, .{ .name = "__IPC_Reinitialize" });
 
-pub const IPCCallback = fn (result: i32, usrdata: *void) callconv(.c) i32;
+pub const Callback = fn (result: i32, usrdata: [*]u8) callconv(.c) i32;
 
 pub const iosCreateHeap = @extern(*const fn (size: i32) callconv(.c) i32, .{ .name = "iosCreateHeap" });
 pub const iosAlloc = @extern(*const fn (hid: i32, size: i32) callconv(.c) *void, .{ .name = "iosAlloc" });
@@ -41,26 +41,38 @@ pub const ipcGetBufferHi = @extern(*const fn (void) callconv(.c) *void, .{ .name
 pub const ipcSetBufferLo = @extern(*const fn (bufferlo: *void) callconv(.c) void, .{ .name = "IPC_SetBufferLo" });
 pub const ipcSetBufferHi = @extern(*const fn (bufferhi: *void) callconv(.c) void, .{ .name = "IPC_SetBufferHi" });
 
-pub const iosOpen = @extern(*const fn (filepath: [*:0]const u8, mode: OpenMode) callconv(.c) i32, .{ .name = "IOS_Open" });
-pub const iosOpenAsync = @extern(*const fn (filepath: [*:0]const u8, mode: OpenMode, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_OpenAsync" });
+pub const open = @extern(*const fn (filepath: [*:0]const u8, mode: OpenMode) callconv(.c) i32, .{ .name = "IOS_Open" });
+pub const openAsync = @extern(*const fn (filepath: [*:0]const u8, mode: OpenMode, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_OpenAsync" });
 
-pub const iosClose = @extern(*const fn (fd: i32) callconv(.c) i32, .{ .name = "IOS_Close" });
-pub const iosCloseAsync = @extern(*const fn (fd: i32, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_CloseAsync" });
+pub const close = @extern(*const fn (fd: i32) callconv(.c) i32, .{ .name = "IOS_Close" });
+pub const closeAsync = @extern(*const fn (fd: i32, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_CloseAsync" });
 
-pub const iosSeek = @extern(*const fn (fd: i32, where: i32, whence: i32) callconv(.c) i32, .{ .name = "IOS_Seek" });
-pub const iosSeekAsync = @extern(*const fn (fd: i32, where: i32, whence: i32, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_SeekAsync" });
-pub const iosRead = @extern(*const fn (fd: i32, buf: *void, len: i32) callconv(.c) i32, .{ .name = "IOS_Read" });
-pub const iosReadAsync = @extern(*const fn (fd: i32, buf: *void, len: i32, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_ReadAsync" });
-pub const iosWrite = @extern(*const fn (fd: i32, buf: *const void, len: i32) callconv(.c) i32, .{ .name = "IOS_Write" });
-pub const iosWriteAsync = @extern(*const fn (fd: i32, buf: *const void, len: i32, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_WriteAsync" });
+pub const seek = @extern(*const fn (fd: i32, where: i32, whence: i32) callconv(.c) i32, .{ .name = "IOS_Seek" });
+pub const seekAsync = @extern(*const fn (fd: i32, where: i32, whence: i32, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_SeekAsync" });
+pub inline fn read(fd: i32, buffer: []u8) i32 {
+    const cRead = @extern(*const fn (fd: i32, buf: [*]u8, len: i32) callconv(.c) i32, .{ .name = "IOS_Read" });
+    return cRead(fd, buffer.ptr, @intCast(buffer.len));
+}
+pub inline fn readAsync(fd: i32, buffer: []u8, callback: *const Callback, usrdata: [*]u8) i32 {
+    const cReadAsync = @extern(*const fn (fd: i32, buf: *void, len: i32, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_ReadAsync" });
+    return cReadAsync(fd, buffer.ptr, @intCast(buffer.len), callback, usrdata);
+}
+pub inline fn write(fd: i32, buffer: []const u8) i32 {
+    const cWrite = @extern(*const fn (fd: i32, buf: *const void, len: i32) callconv(.c) i32, .{ .name = "IOS_Write" });
+    return cWrite(fd, buffer.ptr, @intCast(buffer.len));
+}
+pub inline fn writeAsync(fd: i32, buffer: []const u8, callback: *const Callback, usrdata: [*]u8) i32 {
+    const cWriteAsync = @extern(*const fn (fd: i32, buf: *const void, len: i32, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_WriteAsync" });
+    return cWriteAsync(fd, buffer.ptr, @intCast(buffer.len), callback, usrdata);
+}
 
-pub const iosIoctl = @extern(*const fn (fd: i32, ioctl: i32, buffer_in: *void, len_in: i32, buffer_io: *void, len_io: i32) callconv(.c) i32, .{ .name = "IOS_Ioctl" });
-pub const iosIoctlAsync = @extern(*const fn (fd: i32, ioctl: i32, buffer_in: *void, len_in: i32, buffer_io: *void, len_io: i32, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_IoctlAsync" });
-pub const iosIoctlv = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_Ioctlv" });
-pub const iosIoctlvAsync = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV, ipc_cb: *const IPCCallback, usrdata: *void) callconv(.c) i32, .{ .name = "IOS_IoctlvAsync" });
+pub const ioctl = @extern(*const fn (fd: i32, ioctl: i32, buffer_in: *void, len_in: i32, buffer_io: *void, len_io: i32) callconv(.c) i32, .{ .name = "IOS_Ioctl" });
+pub const ioctlAsync = @extern(*const fn (fd: i32, ioctl: i32, buffer_in: *void, len_in: i32, buffer_io: *void, len_io: i32, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_IoctlAsync" });
+pub const ioctlv = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_Ioctlv" });
+pub const ioctlvAsync = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV, ipc_cb: *const Callback, usrdata: [*]u8) callconv(.c) i32, .{ .name = "IOS_IoctlvAsync" });
 
-pub const iosIoctlvFormat = @extern(*const fn (hId: i32, fd: i32, ioctl: i32, format: *const u8, ...) callconv(.c) i32, .{ .name = "IOS_IoctlvFormat" });
-pub const iosIoctlvFormatAsync = @extern(*const fn (hId: i32, fd: i32, ioctl: i32, usr_cb: *const IPCCallback, usr_data: *void, format: *const u8, ...) callconv(.c) i32, .{ .name = "IOS_IoctlvFormatAsync" });
+pub const ioctlvFormat = @extern(*const fn (hId: i32, fd: i32, ioctl: i32, format: *const u8, ...) callconv(.c) i32, .{ .name = "IOS_IoctlvFormat" });
+pub const ioctlvFormatAsync = @extern(*const fn (hId: i32, fd: i32, ioctl: i32, usr_cb: *const Callback, usr_data: *void, format: *const u8, ...) callconv(.c) i32, .{ .name = "IOS_IoctlvFormatAsync" });
 
-pub const iosIoctlvReboot = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_IoctlvReboot" });
-pub const iosIoctlvRebootBackground = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_IoctlvRebootBackground" });
+pub const ioctlvReboot = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_IoctlvReboot" });
+pub const ioctlvRebootBackground = @extern(*const fn (fd: i32, ioctl: i32, cnt_in: i32, cnt_io: i32, argv: *IOCtlV) callconv(.c) i32, .{ .name = "IOS_IoctlvRebootBackground" });
